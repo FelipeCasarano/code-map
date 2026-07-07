@@ -60,6 +60,32 @@ test("search returns ranked summaries", () => {
   assert(r.ok && r.hits.length > 0, "expected search hits");
 });
 
+test("adaptive search boosts Nest-style controller patterns", () => {
+  const r = cm.cm_search("users controller", { root: tmpRoot });
+  assert(r.ok, "search ok");
+  assert(r.hits[0].rel.endsWith("nest/users.controller.ts"), "controller should rank first: " + JSON.stringify(r));
+  assert((r.matchedPatterns || []).includes("controller"), "expected controller pattern: " + JSON.stringify(r));
+});
+
+test("adaptive search boosts guard and endpoint intent", () => {
+  const guard = cm.cm_search("auth guard", { root: tmpRoot });
+  assert(guard.ok, "guard search ok");
+  assert(guard.hits[0].rel.endsWith("nest/auth.guard.ts"), "guard should rank first: " + JSON.stringify(guard));
+  assert((guard.matchedPatterns || []).includes("guard"), "expected guard pattern");
+
+  const endpoint = cm.cm_search("login endpoint", { root: tmpRoot });
+  assert(endpoint.ok, "endpoint search ok");
+  const top = endpoint.hits[0].rel;
+  assert(top.endsWith("auth/routes.js") || top.endsWith("nest/users.controller.ts"), "endpoint should prefer route/controller: " + JSON.stringify(endpoint));
+  assert((endpoint.matchedPatterns || []).includes("endpoint"), "expected endpoint pattern");
+});
+
+test("adaptive search leaves ordinary queries without pattern hints", () => {
+  const r = cm.cm_search("login password", { root: tmpRoot, record: false });
+  assert(r.ok, "search ok");
+  assert(!r.matchedPatterns || r.matchedPatterns.length === 0, "ordinary query should not emit framework patterns: " + JSON.stringify(r));
+});
+
 test("neighbors finds an imported file", () => {
   const r = cm.cm_neighbors("src/auth/login.js", { root: tmpRoot });
   assert(r.ok, "neighbors ok");
@@ -80,6 +106,10 @@ test("stats ledger stays in a plausible token range", () => {
   const sum = s.summary;
   assert(sum.raw_candidate_tokens >= 150, "raw must include grep overhead: " + sum.raw_candidate_tokens);
   assert(sum.delivered_tokens > 5, "delivered must be real payload tokens: " + sum.delivered_tokens);
+  assert(sum.plugin_cost_tokens === sum.delivered_tokens, "plugin cost is delivered payload in v1: " + JSON.stringify(sum));
+  assert(sum.gross_saved_tokens === sum.saved_tokens, "gross savings should preserve saved_tokens compatibility");
+  assert(sum.net_saved_tokens === sum.raw_candidate_tokens - sum.plugin_cost_tokens, "net savings subtract plugin cost: " + JSON.stringify(sum));
+  assert(typeof sum.net_saved_percent === "number", "expected net_saved_percent");
   assert(sum.delivered_tokens < sum.raw_candidate_tokens, "resolve must save tokens vs baseline");
 });
 

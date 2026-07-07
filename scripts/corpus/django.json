@@ -1,11 +1,16 @@
 [
   { "tool": "resolve", "q": "ArticleViewSet", "expect": ["articles/views.py"] },
   { "tool": "resolve", "q": "Article", "expect": ["articles/models.py"] },
+  { "tool": "resolve", "q": "UserSerializer", "expect": ["authentication/serializers.py"] },
   { "tool": "resolve", "q": "views.py", "expect": ["views.py"] },
   { "tool": "search", "q": "generate jwt token", "expect": ["authentication/models.py", "authentication/backends.py"] },
   { "tool": "search", "q": "article slug", "expect": ["articles/models.py", "articles/serializers.py", "articles/views.py", "articles/signals.py"] },
+  { "tool": "search", "q": "profile follows user", "expect": ["profiles/models.py", "profiles/views.py", "authentication/serializers.py"] },
   { "tool": "impact", "q": "conduit/apps/articles/models.py", "baselineQuery": "Article", "expect": ["articles/views.py", "articles/serializers.py", "articles/signals.py", "articles/relations.py"] },
   { "tool": "neighbors", "q": "conduit/apps/articles/views.py", "baselineQuery": "views", "expect": ["articles/models.py", "articles/serializers.py", "articles/renderers.py", "articles/urls.py"] },
+  { "tool": "neighbors", "q": "conduit/apps/profiles/views.py", "baselineQuery": "profiles views", "expect": ["profiles/models.py", "profiles/serializers.py", "profiles/urls.py"] },
   { "tool": "resolve", "q": "paymentGateway", "expect": [] },
+  { "tool": "resolve", "q": "ProfileViewSet", "expect": [] },
+  { "tool": "resolve", "q": "GraphQLSchema", "expect": [] },
   { "tool": "search", "q": "kubernetes deployment ingress", "expect": [] }
 ]

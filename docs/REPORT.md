@@ -19,7 +19,7 @@ Ship a Code Map + Context Routing plugin that:
 | Configs | `configs/{claude-code,codex,mcp}.json` |
 | Skills | `skills/{using-code-map,updating-code-map,measuring-context-savings}/SKILL.md` |
 | Benchmarks | `scripts/benchmark.js` (fixture), `scripts/benchmark-self.js` (this repo) |
-| Tests | `tests/run.js` (zero-dep test runner, 9 cases) + `tests/fixtures/sample-project/` |
+| Tests | `tests/run.js` (zero-dep test runner, 16 cases) + `tests/fixtures/sample-project/` + `tests/fixtures/adversarial/` |
 | Docs | `README.md`, `docs/architecture.md`, `docs/installation.md`, `docs/ITERATIONS.md`, this report |
 | Example | `examples/tiny-app/` (greenfield install path) |
 | Storage layout | `.code-map/` with `index.json`, `symbols.jsonl`, `summaries.jsonl`, `aliases.jsonl`, `graph.json`, `benchmark.json`, `version.json`, `sessions/` |
@@ -35,7 +35,7 @@ All numeric targets met on the larger self benchmark:
 | impact recall on edits | >= 90% | **100%** |
 | median resolution latency | <= 1500 ms | **0 ms** |
 | share of edits answered without rescan | >= 80% | **100%** |
-| critical regressions | 0 | **0** (9/9 tests pass) |
+| critical regressions | 0 | **0** (19/19 tests pass) |
 
 Composite score: **0.9962** on the self benchmark, **0.9457** on the smaller fixture (smaller corpus, baseline cost is closer to delivered cost so savings are lower).
 
