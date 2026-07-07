@@ -1,6 +1,7 @@
 // @cm-file domain=core/search exports=search role=hybrid-lexical-search
 // BM25-lite over keyTokens + path tokens, with anchor + role boosts.
 const { loadIndex } = require("./indexer");
+const { expandFrameworkQuery, scoreFrameworkPattern } = require("./frameworkPatterns");
 
 const STOP = new Set(["the", "and", "for", "with", "from", "this", "that", "into", "are", "use", "get", "set"]);
 
@@ -56,6 +57,7 @@ function search(query, opts = {}) {
   const tokens = tokenize(query);
   if (!tokens.length) return { ok: false, reason: "empty-query", hits: [], elapsedMs: 0 };
 
+  const expansion = expandFrameworkQuery(query, ctx.summaries);
   const { docs, df, N } = buildPostings(ctx.summaries);
   const avgLen = docs.reduce((s, d) => s + d.length, 0) / Math.max(1, docs.length);
   const scored = [];
@@ -74,6 +76,8 @@ function search(query, opts = {}) {
     if (d.anchored) score *= 1.15;
     if (d.role === "test" && !tokens.some((t) => /test|spec/.test(t))) score *= 0.85;
     if (d.role === "route" && tokens.some((t) => /route|api|endpoint|http/.test(t))) score *= 1.1;
+    const patternBoost = scoreFrameworkPattern(d, expansion);
+    score *= patternBoost;
     scored.push({ rel: d.rel, score: Number(score.toFixed(4)), matched, role: d.role });
   }
   scored.sort((a, b) => b.score - a.score);
@@ -88,6 +92,7 @@ function search(query, opts = {}) {
       hits: scored.slice(0, limit).map((s) => ({ rel: s.rel, score: Number(s.score.toFixed(2)), role: s.role })),
       confidence: Number(Math.min(1, coverage).toFixed(2)),
     };
+    if (expansion.matchedPatterns.length) payload.matchedPatterns = expansion.matchedPatterns;
     if (!scored.length || coverage < 0.5) payload.suggest_fallback = "rg";
     return payload;
   }
@@ -95,6 +100,7 @@ function search(query, opts = {}) {
     ok: scored.length > 0,
     query,
     hits: scored.slice(0, limit),
+    matchedPatterns: expansion.matchedPatterns,
     elapsedMs: Date.now() - t0,
     candidatesConsidered: docs.length,
   };

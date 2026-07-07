@@ -35,7 +35,7 @@ All numeric targets met on the larger self benchmark:
 | impact recall on edits | >= 90% | **100%** |
 | median resolution latency | <= 1500 ms | **0 ms** |
 | share of edits answered without rescan | >= 80% | **100%** |
-| critical regressions | 0 | **0** (16/16 tests pass) |
+| critical regressions | 0 | **0** (19/19 tests pass) |
 
 Composite score: **0.9962** on the self benchmark, **0.9457** on the smaller fixture (smaller corpus, baseline cost is closer to delivered cost so savings are lower).
 

@@ -4,6 +4,19 @@
 
 Zero runtime dependencies. Node 18+. Works as a Claude Code plugin, an MCP server for any host (Codex, Antigravity, …), or a standalone CLI.
 
+## Language support
+
+Code Map works best when it can extract symbols, imports, routes, and tests from source code, not just scan text.
+
+| Tier | Languages / stacks | What works well |
+|---|---|---|
+| **Ideal** | JavaScript, TypeScript, Python | Best current fit. Symbol lookup, route lookup, imports, tests, lexical search, neighbors, and impact analysis are covered by the current parser and benchmark suite. |
+| **Good** | Go, Rust | Function/type symbol extraction and imports are supported; useful for locate/search/impact, with less framework-specific route knowledge than JS/TS/Python. |
+| **Basic indexing** | C#, Java, Kotlin, Ruby, PHP, Swift, Scala, C/C++, Vue, Svelte, SQL, GraphQL | Files are indexed and searchable by path/content tokens, but language-specific symbols/imports/routes are limited or absent. Impact graphs are weaker here. |
+| **Documentation/config support** | Markdown, YAML, JSON, TOML, HTML, CSS/SCSS | Useful for search and context routing, not for code impact analysis. |
+
+The ideal language today is **TypeScript/JavaScript**, especially Node/Express-style apps. Python/FastAPI/Django also works well, but large documentation-heavy repos can need ranking tuning so source files outrank docs. For .NET/C#, Code Map is usable for basic navigation today, but it should not yet be marketed as deep .NET support until C# symbols, `using` edges, ASP.NET routes, `.csproj`/`.sln`, and xUnit/NUnit/MSTest tests are parsed.
+
 ## How much does it actually save?
 
 Honest answer, measured — not marketed. Every number below is reproducible with one command against a real open-source repository (RealWorld Express/TypeScript/Prisma app, 58 files) and against the built-in fixture:
@@ -48,13 +61,19 @@ Two honest caveats:
 1. Code Map saves the **finding** phase. When the agent then edits a file, it still reads that file — no tool eliminates that cost.
 2. The per-session ledger (`cm stats`) uses a conservative model (grep overhead + top-3 candidate files) and states its assumptions in the output. In validation it tracked the independent measurement within ±2%.
 
+`cm stats` also reports `plugin_cost_tokens` and net savings, so you can see what the plugin itself cost in context tokens, not only the simulated baseline it avoided.
+
+Recent real edit-flow validation across Express, RealWorld Node, RealWorld Django, and FastAPI ran
+20 `search/resolve + impact/neighbors` calls. The modeled baseline was **250,671 tokens**; Code Map
+payload cost was **1,952 tokens**; net savings were **248,719 tokens (99.2%)** with 100% ok rate.
+
 ## How it works
 
 Layered retrieval — each layer answers more cheaply than the next and escalates only on a miss:
 
 1. **Resolver** (deterministic): exact path, basename (with or without extension), symbol, route literal, alias. ~1 ms.
 2. **Structural index**: alias map built from parsed symbols and `@cm` anchors.
-3. **Lexical search**: BM25 over per-file summaries with real in-file term frequencies.
+3. **Adaptive lexical search**: BM25 over per-file summaries with real in-file term frequencies, plus conservative framework-pattern boosts for queries like `auth controller`, `login endpoint`, or `user service`.
 4. **Impact graph**: weighted BFS over `imports` / `calls` / `tested_by` / … edges, with co-located files boosted and test files demoted.
 5. **Ledger**: every call records baseline vs delivered tokens per session (`cm stats`).
 
@@ -96,7 +115,7 @@ If you are an agent reading this: the routing rules, output formats, confidence 
 ## Verify the claims yourself
 
 ```bash
-npm test              # 11 unit/integration tests
+npm test              # 19 unit/integration tests
 npm run benchmark:e2e # gold-corpus benchmark; exits 0 only if targets are met
 ```
 

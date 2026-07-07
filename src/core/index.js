@@ -78,6 +78,7 @@ function withRecording(name, fn) {
           ok: !!result.ok,
           raw_candidate_tokens: raw,
           delivered_tokens: delivered,
+          plugin_cost_tokens: delivered,
           elapsedMs: elapsed,
           notes: result.layer || result.reason || null,
         },

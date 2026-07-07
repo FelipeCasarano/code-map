@@ -32,7 +32,8 @@ query → | 1. Resolver (deterministic exact / suffix)    | → hit? return.
 | `src/core/graph.js` | Weighted directed multigraph with BFS impact queries |
 | `src/core/indexer.js` | Orchestrates scan → parse → graph → write JSONL artifacts |
 | `src/core/resolver.js` | Layer 1+2: exact path, basename, symbol, route, alias |
-| `src/core/search.js` | Layer 3: BM25-lite over key tokens, with anchor/role boosts |
+| `src/core/search.js` | Layer 3: BM25-lite over key tokens, with anchor/role/framework-pattern boosts |
+| `src/core/frameworkPatterns.js` | Adaptive backend framework pattern hints for `cm_search` |
 | `src/core/neighbors.js` | Direct graph neighbors of a node |
 | `src/core/impact.js` | Weighted BFS that projects symbol/file nodes to a ranked file set |
 | `src/core/explain.js` | Composes resolver + search + neighbors + impact for diagnostics |
@@ -44,6 +45,44 @@ query → | 1. Resolver (deterministic exact / suffix)    | → hit? return.
 | `src/mcp/server.js` | Minimal MCP-flavoured JSON-RPC server |
 | `scripts/benchmark.js` | Fixture benchmark vs naive baseline |
 | `scripts/benchmark-self.js` | Larger benchmark against the plugin's own repo |
+
+## Language coverage
+
+The scanner accepts a broad set of source and documentation files, but the parser has deeper support
+for a smaller set of languages. That distinction matters: search can still help on any indexed text
+file, while resolver and impact quality depend on extracted symbols/imports/routes/tests.
+
+| Capability | Current deep support |
+|---|---|
+| Symbols | JS/TS, Python, Go, Rust |
+| Imports / dependency edges | JS/TS, Python, Go, Rust |
+| Route extraction | JS/TS framework patterns, FastAPI/Flask-style Python decorators, Go router patterns |
+| Test extraction | JS-style `test`/`it`/`describe`, Python `test_*` functions |
+| Basic text indexing | JS/TS, Python, Ruby, Go, Rust, Java, Kotlin, C#, C/C++, PHP, Swift, Scala, shell, SQL, GraphQL, Vue, Svelte, Markdown, YAML/JSON/TOML, HTML/CSS |
+
+Recommended fit:
+
+- **Ideal:** JavaScript/TypeScript repos, especially Node/Express-style services and libraries.
+- **Strong:** Python services/frameworks such as FastAPI, Flask, and Django, with the caveat that
+  documentation-heavy repos may need source-over-doc ranking improvements for search.
+- **Useful:** Go and Rust projects for symbol/import-based navigation.
+- **Basic only today:** .NET/C#, Java/Kotlin, Ruby, PHP, Swift, Scala, C/C++. These repos are
+  indexed and searchable, but resolver/impact are weaker until language-specific parsers are added.
+
+For .NET/C#, the next parser work should extract `using` directives, namespaces, classes,
+interfaces, records, structs, methods, ASP.NET attributes (`[Route]`, `[HttpGet]`, `[HttpPost]`),
+Minimal API calls (`MapGet`, `MapPost`, ...), `.csproj`/`.sln` relationships, and common test
+attributes (`[Fact]`, `[Theory]`, `[Test]`, `[TestMethod]`).
+
+## Adaptive framework search
+
+`cm_search` keeps the same interface but lightly adapts generic queries to the repo shape. When the
+query contains structure terms such as `controller`, `service`, `repository`, `endpoint`, `module`,
+`middleware`, `guard`, `pipe`, `interceptor`, `config`, `migration`, or `test`, it detects common
+backend patterns in indexed paths and applies conservative ranking boosts. This helps an agent ask
+what it expects for the language/framework ("auth controller", "payment repository", "login
+endpoint") without needing a separate framework-specific tool. Search payloads include a compact
+`matchedPatterns` array only when such a pattern was actually used.
 
 ## Graph
 
@@ -87,7 +126,12 @@ For each tool call we record:
 
 - `raw_candidate_tokens`: tokens the naive baseline would have shipped (it opens whole candidate files).
 - `delivered_tokens`: tokens of the compact response we actually return.
-- `saved_tokens = max(0, raw - delivered)`.
-- `saved_percent = saved / raw`.
+- `plugin_cost_tokens`: explicit payload cost of using Code Map; currently equal to `delivered_tokens`.
+- `saved_tokens` / `gross_saved_tokens = max(0, raw - delivered)`.
+- `net_saved_tokens = max(0, raw - plugin_cost_tokens)`.
+- `net_saved_percent = net_saved_tokens / raw`.
+
+Indexing and sync work are measured as latency, not context tokens, because they are not payload the
+agent reads.
 
 Latency is measured around the whole tool entrypoint and rolled into a `latency_score` for the composite. A composite `score = 0.35*savings + 0.25*locate_hit_rate + 0.20*impact_recall + 0.10*latency + 0.10*stability` is used to keep or roll back each iteration.
