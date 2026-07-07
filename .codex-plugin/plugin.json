@@ -1,0 +1,50 @@
+{
+  "name": "code-map",
+  "version": "0.1.0+codex.20260707134633",
+  "description": "Context routing for coding agents: fast file, symbol, route resolution, impact graph, and token-savings ledger.",
+  "author": {
+    "name": "Felipe Casarano",
+    "url": "https://github.com/FelipeCasarano"
+  },
+  "homepage": "https://github.com/FelipeCasarano/code-map",
+  "repository": "https://github.com/FelipeCasarano/code-map",
+  "license": "MIT",
+  "keywords": [
+    "context-routing",
+    "code-map",
+    "impact-graph",
+    "token-savings",
+    "retrieval"
+  ],
+  "skills": "./skills/",
+  "mcpServers": {
+    "code-map": {
+      "command": "node",
+      "args": [
+        "src/mcp/server.js"
+      ],
+      "env": {
+        "CM_SESSION": "codex-mcp"
+      }
+    }
+  },
+  "interface": {
+    "displayName": "Code Map",
+    "shortDescription": "Find code and impact with fewer tokens.",
+    "longDescription": "Code Map builds a local index of files, symbols, routes, imports, tests, and impact relationships so Codex can navigate repositories with less grep/read context.",
+    "developerName": "Felipe Casarano",
+    "category": "Productivity",
+    "capabilities": [
+      "Code navigation",
+      "MCP",
+      "Token savings"
+    ],
+    "websiteURL": "https://github.com/FelipeCasarano/code-map",
+    "defaultPrompt": [
+      "Find where a route or symbol lives.",
+      "Check impact before editing a file.",
+      "Show token savings for this session."
+    ],
+    "brandColor": "#2563EB"
+  }
+}

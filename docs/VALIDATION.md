@@ -6,15 +6,19 @@ economy/quality matrix. The external repos are cloned as siblings of the plugin 
 
 ## Latest run — 2026-07-07
 
-| Suite | Language / stack | Files | hit@1 | hit@3 | Savings | Harm | Negative |
-|---|---|---|---|---|---|---|---|
-| fixture | JS (toy auth app) | 8 | 100% | 100% | 91.2% | 0 | 0 |
-| adversarial | JS (traps) | ~10 | 100% | 100% | 90.5% | 0 | 0 |
-| realworld-node | TypeScript / Express / Prisma | 58 | 100% | 100% | 98.4% | 0 | 0 |
-| realworld-django | Python / Django REST | ~40 | 100% | 100% | 97.7% | 0 | 0 |
-| external-express | JavaScript (Express core) | 142 | 100% | 100% | 99.8% | 0 | 0 |
+| Suite | Language / stack | Cases | hit@1 | hit@3 | Baseline tokens | Code Map tokens | Savings | Harm | Negative |
+|---|---|---|---|---|---|---|---|---|---|
+| fixture | JS (toy auth app) | 10 | 100% | 100% | 8,115 | 707 | 91.3% | 0 | 0 |
+| adversarial | JS (traps) | 16 | 100% | 100% | 7,909 | 745 | 90.6% | 0 | 0 |
+| realworld-node | TypeScript / Express / Prisma | 18 | 100% | 100% | 96,538 | 1,740 | 98.2% | 0 | 0 |
+| realworld-django | Python / Django REST | 14 | 100% | 100% | 51,833 | 1,241 | 97.6% | 0 | 0 |
+| external-express | JavaScript (Express core) | 13 | 100% | 100% | 508,327 | 959 | 99.8% | 0 | 0 |
+| **weighted total** | all reachable suites | **71** | **100%** | **100%** | **672,722** | **5,392** | **99.2%** | **0** | **0** |
 
 **All 5 suites meet every target: ≥70% savings, ≥90% hit@1, ≥95% hit@3, zero harm, zero negative-cost queries.**
+
+The most conservative single-suite savings in this run is **90.6%** on the adversarial fixture. The
+weighted total is higher because the Express corpus has much larger grep/read baseline output.
 
 ## What each metric means
 
@@ -46,6 +50,13 @@ Correct answers on clean repos aren't enough; a router has to behave under ambig
 
 These are locked as regression tests in `tests/run.js` (the five `adversarial:` cases), so a future
 change that reintroduces confident-wrong answers fails CI.
+
+## Added scenario variation
+
+This run expands the benchmark corpora from 50 to 71 cases. New coverage includes basename route
+resolution, richer natural-language search queries, profile/article impact checks, extra
+`neighbors` calls, ambiguous `validate` symbols, and negative controls such as `createProduct`,
+`graphqlResolver`, `oauth callback`, `ProfileViewSet`, and `GraphQLSchema`.
 
 ## Reproduce
 

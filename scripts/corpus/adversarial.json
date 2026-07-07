@@ -3,11 +3,16 @@
   { "tool": "resolve", "q": "orders/index.js", "expect": ["src/orders/index.js"] },
   { "tool": "resolve", "q": "createOrder", "expect": ["src/orders/index.js"] },
   { "tool": "resolve", "q": "createUser", "expect": ["src/users/index.js"] },
+  { "tool": "resolve", "q": "validate", "expect": ["src/users/validate.js", "src/orders/validate.js"] },
   { "tool": "resolve", "q": "session", "expect": ["src/auth/session.js"] },
   { "tool": "resolve", "q": "sessions", "expect": ["src/auth/sessions.js"] },
   { "tool": "search", "q": "validate sku order", "expect": ["src/orders/validate.js", "src/orders/index.js"] },
+  { "tool": "search", "q": "email validate user", "expect": ["src/users/validate.js", "src/users/index.js"] },
   { "tool": "impact", "q": "src/users/validate.js", "baselineQuery": "validate", "expect": ["src/users/index.js"] },
+  { "tool": "impact", "q": "src/auth/session.js", "baselineQuery": "session", "expect": ["src/users/index.js", "tests/users.test.js"] },
+  { "tool": "resolve", "q": "createProduct", "expect": [] },
   { "tool": "resolve", "q": "paymentGateway", "expect": [] },
+  { "tool": "resolve", "q": "graphqlResolver", "expect": [] },
   { "tool": "resolve", "q": "stripe.webhook", "expect": [] },
   { "tool": "search", "q": "kafka consumer partition rebalance", "expect": [] }
 ]

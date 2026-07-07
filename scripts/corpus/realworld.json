@@ -3,6 +3,7 @@
   { "tool": "resolve", "q": "getCurrentUser", "expect": ["auth/auth.service.ts"] },
   { "tool": "resolve", "q": "POST /articles", "expect": ["article/article.controller.ts"] },
   { "tool": "resolve", "q": "GET /profiles/:username", "expect": ["profile/profile.controller.ts"] },
+  { "tool": "resolve", "q": "favoriteArticle", "expect": ["article/article.service.ts"] },
   { "tool": "resolve", "q": "article.service", "expect": ["article/article.service.ts"] },
   { "tool": "resolve", "q": "auth.controller", "expect": ["auth/auth.controller.ts"] },
   { "tool": "resolve", "q": "token.utils", "expect": ["auth/token.utils.ts"] },
@@ -10,7 +11,10 @@
   { "tool": "search", "q": "jwt token authentication", "expect": ["auth/token.utils.ts", "auth/auth.ts"] },
   { "tool": "search", "q": "follow profile user", "expect": ["profile/profile.service.ts", "profile/profile.controller.ts"] },
   { "tool": "search", "q": "create article slug", "expect": ["article/article.service.ts"] },
+  { "tool": "search", "q": "favorite article profile", "expect": ["article/article.service.ts", "article/article.controller.ts", "profile/profile.service.ts"] },
   { "tool": "impact", "q": "src/app/routes/auth/token.utils.ts", "baselineQuery": "token.utils", "expect": ["auth/auth.service.ts"] },
   { "tool": "impact", "q": "src/app/routes/article/article.service.ts", "baselineQuery": "article.service", "expect": ["article/article.controller.ts"] },
+  { "tool": "impact", "q": "src/app/routes/profile/profile.service.ts", "baselineQuery": "profile.service", "expect": ["profile/profile.controller.ts", "profile/profile.utils.ts", "tests/services/profile.service.test.ts"] },
+  { "tool": "neighbors", "q": "src/app/routes/profile/profile.controller.ts", "baselineQuery": "profile.controller", "expect": ["profile/profile.service.ts", "routes/routes.ts", "auth/auth.ts"] },
   { "tool": "neighbors", "q": "src/app/routes/article/article.controller.ts", "baselineQuery": "article.controller", "expect": ["article/article.service.ts", "routes/routes.ts", "auth/auth.ts"] }
 ]

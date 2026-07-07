@@ -2,10 +2,14 @@
   { "tool": "resolve", "q": "createApplication", "expect": ["lib/express.js"] },
   { "tool": "resolve", "q": "response.js", "expect": ["lib/response.js"] },
   { "tool": "resolve", "q": "application", "expect": ["lib/application.js"] },
+  { "tool": "resolve", "q": "res.status", "expect": ["lib/response.js"] },
   { "tool": "search", "q": "etag header", "expect": ["lib/utils.js", "lib/application.js", "lib/response.js", "lib/request.js"] },
   { "tool": "search", "q": "render view template", "expect": ["lib/response.js", "lib/application.js", "lib/view.js"] },
+  { "tool": "search", "q": "query parser compile", "expect": ["lib/utils.js", "lib/request.js", "lib/application.js"] },
   { "tool": "impact", "q": "lib/utils.js", "baselineQuery": "utils", "expect": ["lib/application.js", "lib/response.js", "lib/request.js"] },
   { "tool": "neighbors", "q": "lib/express.js", "baselineQuery": "express", "expect": ["lib/application.js", "lib/response.js", "lib/request.js", "index.js"] },
+  { "tool": "neighbors", "q": "lib/response.js", "baselineQuery": "response", "expect": ["lib/express.js", "lib/utils.js"] },
   { "tool": "resolve", "q": "graphqlResolver", "expect": [] },
+  { "tool": "resolve", "q": "oauth callback", "expect": [] },
   { "tool": "resolve", "q": "stripe.webhook", "expect": [] }
 ]
