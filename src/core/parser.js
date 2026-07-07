@@ -247,10 +247,16 @@ function parseFile(rel, text) {
   const symbols = extractSymbols(rel, text);
   const routes = extractRoutes(rel, text);
   const tests = role === "test" ? extractTests(rel, text) : [];
-  // Collect tokens (identifiers + path segments) for cheap lexical search.
-  const idTokens = uniq(
-    (text.match(/[A-Za-z_][A-Za-z0-9_]{2,}/g) || []).slice(0, 800).map((t) => t.toLowerCase())
-  );
+  // Collect tokens for cheap lexical search, ranked by frequency so that a term
+  // used 29 times deep in a large file outranks one-off identifiers from the header.
+  const freq = new Map();
+  for (const m of text.match(/[A-Za-z_][A-Za-z0-9_]{2,}/g) || []) {
+    const t = m.toLowerCase();
+    freq.set(t, (freq.get(t) || 0) + 1);
+  }
+  const ranked = Array.from(freq.entries()).sort((a, b) => b[1] - a[1]).slice(0, 200);
+  const idTokens = ranked.map(([t]) => t);
+  const tokenCounts = Object.fromEntries(ranked);
   return {
     rel,
     role,
@@ -260,6 +266,7 @@ function parseFile(rel, text) {
     routes,
     tests,
     tokens: idTokens,
+    tokenCounts,
     lineCount: text.split("\n").length,
     bytes: Buffer.byteLength(text, "utf8"),
   };

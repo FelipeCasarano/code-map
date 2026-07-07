@@ -63,8 +63,24 @@ test("search returns ranked summaries", () => {
 test("neighbors finds an imported file", () => {
   const r = cm.cm_neighbors("src/auth/login.js", { root: tmpRoot });
   assert(r.ok, "neighbors ok");
-  const refs = r.neighbors.map((n) => n.node && n.node.key);
-  assert(refs.some((k) => k && k.includes("userRepo.js")), "expected userRepo neighbor");
+  const refs = r.neighbors.map((n) => n.key);
+  assert(refs.some((k) => k && k.includes("userRepo.js")), "expected userRepo neighbor: " + JSON.stringify(refs));
+});
+
+test("resolve matches basename without extension, source over test", () => {
+  const r = cm.cm_resolve("userRepo", { root: tmpRoot });
+  assert(r.ok, "should resolve userRepo");
+  assert(r.hits[0].rel.endsWith("db/userRepo.js"), "first hit should be the source file: " + r.hits[0].rel);
+});
+
+test("stats ledger stays in a plausible token range", () => {
+  const r = cm.cm_resolve("login.js", { root: tmpRoot, sessionId: "ledger-test" });
+  assert(r.ok, "resolve ok");
+  const s = cm.cm_stats({ root: tmpRoot, sessionId: "ledger-test" });
+  const sum = s.summary;
+  assert(sum.raw_candidate_tokens >= 150, "raw must include grep overhead: " + sum.raw_candidate_tokens);
+  assert(sum.delivered_tokens > 5, "delivered must be real payload tokens: " + sum.delivered_tokens);
+  assert(sum.delivered_tokens < sum.raw_candidate_tokens, "resolve must save tokens vs baseline");
 });
 
 test("impact spans transitively", () => {
@@ -84,6 +100,60 @@ test("stats records events", () => {
   assert(r.summary.events > 0, "expected recorded events: " + JSON.stringify(r.summary));
 });
 
+// --- Adversarial correctness guarantees (locked as regression) ---
+const ADV = path.join(__dirname, "fixtures", "adversarial");
+const advTmp = path.join(__dirname, "..", ".tmp-adv-root");
+function setupAdversarial() {
+  if (fs.existsSync(advTmp)) fs.rmSync(advTmp, { recursive: true, force: true });
+  copyDir(ADV, advTmp);
+  // Generate the oversized blob at test time instead of committing 600 KB of junk.
+  const gen = path.join(advTmp, "src", "generated");
+  fs.mkdirSync(gen, { recursive: true });
+  fs.writeFileSync(path.join(gen, "huge-generated.js"), "// generated\n" + "const x".padEnd(600 * 1024, "x"));
+  cm.cm_sync({ root: advTmp, force: true });
+  return advTmp;
+}
+
+test("adversarial: duplicate basename returns all, path suffix disambiguates", () => {
+  const root = setupAdversarial();
+  const all = cm.cm_resolve("index.js", { root });
+  const rels = all.hits.map((h) => h.rel);
+  assert(rels.filter((r) => r.endsWith("/index.js")).length >= 3, "expected 3 index.js hits: " + JSON.stringify(rels));
+  const one = cm.cm_resolve("orders/index.js", { root });
+  assert(one.hits[0].rel.endsWith("orders/index.js"), "suffix must disambiguate: " + one.hits[0].rel);
+});
+
+test("adversarial: ambiguous symbol resolves in the queried module via search", () => {
+  const root = advTmp;
+  const r = cm.cm_search("validate sku order", { root });
+  assert(r.ok, "search ok");
+  assert(r.hits[0].rel.includes("orders/"), "sku context should surface orders/: " + r.hits[0].rel);
+});
+
+test("adversarial: near-name files stay distinct (session vs sessions)", () => {
+  const root = advTmp;
+  const sing = cm.cm_resolve("session", { root });
+  const plur = cm.cm_resolve("sessions", { root });
+  assert(sing.hits[0].rel.endsWith("auth/session.js"), "session -> session.js: " + sing.hits[0].rel);
+  assert(plur.hits[0].rel.endsWith("auth/sessions.js"), "sessions -> sessions.js: " + plur.hits[0].rel);
+});
+
+test("adversarial: nonexistent symbol does not answer with high confidence", () => {
+  const root = advTmp;
+  const r = cm.cm_resolve("paymentGateway", { root });
+  const confident = r.ok && (typeof r.confidence !== "number" || r.confidence >= 0.7) && !r.suggest_fallback;
+  assert(!confident, "must abstain or flag low confidence for missing symbol: " + JSON.stringify(r));
+});
+
+test("adversarial: index excludes lockfile, minified, and oversized files", () => {
+  const root = advTmp;
+  const idx = cm.loadIndex(root);
+  const rels = idx.index.files.map((f) => f.rel);
+  assert(!rels.some((r) => r.endsWith("package-lock.json")), "lockfile must be excluded");
+  assert(!rels.some((r) => r.endsWith(".min.js")), "minified must be excluded");
+  assert(!rels.some((r) => r.includes("huge-generated")), "oversized must be excluded");
+});
+
 let pass = 0, fail = 0;
 for (const c of cases) {
   try {
@@ -96,4 +166,7 @@ for (const c of cases) {
   }
 }
 console.log(`\n${pass}/${cases.length} passed, ${fail} failed`);
+for (const dir of [tmpRoot, advTmp]) {
+  try { if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+}
 process.exit(fail > 0 ? 1 : 0);

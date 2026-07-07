@@ -25,16 +25,18 @@ function parseArgs(argv) {
 
 function emit(result, flags) {
   if (flags.silent || process.env.CM_SILENT === "1") return;
-  if (flags.json) {
-    process.stdout.write(JSON.stringify(result, null, 2) + "\n");
-    return;
-  }
   if (result == null) return;
   if (typeof result === "string") {
     process.stdout.write(result + "\n");
     return;
   }
-  process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+  // Compact JSON by default: every byte of output is context an agent pays for.
+  // --pretty is for humans debugging at the terminal.
+  if (flags.pretty) {
+    process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+    return;
+  }
+  process.stdout.write(JSON.stringify(result) + "\n");
 }
 
 function help() {

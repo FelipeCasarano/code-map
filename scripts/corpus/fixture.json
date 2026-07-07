@@ -1,0 +1,9 @@
+[
+  { "tool": "resolve", "q": "login.js", "expect": ["src/auth/login.js"] },
+  { "tool": "resolve", "q": "login", "expect": ["src/auth/login.js"] },
+  { "tool": "resolve", "q": "userRepo", "expect": ["src/db/userRepo.js"] },
+  { "tool": "resolve", "q": "POST /login", "expect": ["src/auth/routes.js"] },
+  { "tool": "search", "q": "password hash", "expect": ["src/utils/passwordHasher.js"] },
+  { "tool": "impact", "q": "src/utils/jwt.js", "baselineQuery": "jwt", "expect": ["src/auth/login.js"] },
+  { "tool": "neighbors", "q": "src/auth/login.js", "baselineQuery": "login", "expect": ["src/db/userRepo.js", "src/utils/passwordHasher.js", "src/utils/jwt.js", "src/auth/routes.js", "tests/auth_login.test.js"] }
+]

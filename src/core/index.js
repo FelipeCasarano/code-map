@@ -12,39 +12,50 @@ function flag(name) {
   return process.env["CM_" + name.toUpperCase()] === "1";
 }
 
-// Honest delivered-token count: serialize the payload an agent would receive and
-// estimate tokens over its bytes. Falls back to legacy heuristic when flag off.
+// Delivered tokens: exactly what the agent receives — the serialized payload.
 function honestDelivered(result) {
   if (!result) return 0;
-  // Slimmed payload version is computed by the slimming layer, when enabled.
-  if (result._slimmed_payload) return estimateTokens(JSON.stringify(result._slimmed_payload));
-  // Generic JSON size fallback: serialize, ignoring noisy fields.
   try {
-    const clone = JSON.parse(JSON.stringify(result));
-    delete clone.elapsedMs;
-    delete clone.candidatesConsidered;
-    delete clone.raw_candidate_tokens;
-    delete clone.delivered_tokens;
-    delete clone._slimmed_payload;
-    return estimateTokens(JSON.stringify(clone));
+    return estimateTokens(JSON.stringify(result));
   } catch {
     return 0;
   }
 }
 
-// Honest raw budget: tokens of all files the index has scanned. Cached on the index.
-function honestRaw(opts) {
+// Baseline model: without the index, an agent greps (~150 tokens of output) and then
+// opens the top candidate files to confirm. We charge the tokens of up to 3 candidate
+// files actually referenced by this result. Documented in `cm stats` as `assumptions`.
+const GREP_OVERHEAD_TOKENS = 150;
+function realisticRaw(result, ctx) {
+  let raw = GREP_OVERHEAD_TOKENS;
   try {
-    const idx = loadIndex(opts && opts.root);
-    if (idx && idx.index && typeof idx.index.totalTokens === "number") return idx.index.totalTokens;
+    if (!ctx || !ctx.index || !result) return raw;
+    const byRel = new Map(ctx.index.files.map((f) => [f.rel, f.tokens || 0]));
+    const rels = [];
+    const collect = (arr, key) => {
+      for (const item of arr || []) {
+        const rel = item[key];
+        if (rel && !rels.includes(rel)) rels.push(rel);
+      }
+    };
+    collect(result.hits, "rel");
+    collect(result.files, "rel");
+    collect(result.neighbors, "key");
+    for (const rel of rels.slice(0, 3)) raw += byRel.get(rel) || 0;
   } catch {}
-  return 0;
+  return raw;
 }
 
 function withRecording(name, fn) {
   return function (input, opts = {}) {
     const t0 = Date.now();
-    const result = fn(input, opts) || {};
+    let ctx = opts._ctx;
+    if (!ctx) {
+      try {
+        ctx = loadIndex(opts.root);
+      } catch {}
+    }
+    const result = fn(input, { ...opts, _ctx: ctx }) || {};
     const elapsed = Date.now() - t0;
     // Stale warning: if the repo fingerprint shifted, mark result and degrade confidence.
     if (flag("stale_warn") && opts && opts.root) {
@@ -59,14 +70,8 @@ function withRecording(name, fn) {
       } catch {}
     }
     if (opts.record !== false) {
-      let raw, delivered;
-      if (flag("honest_accounting")) {
-        raw = honestRaw(opts);
-        delivered = honestDelivered(result);
-      } else {
-        raw = result.raw_candidate_tokens || result.candidatesConsidered || 0;
-        delivered = result.delivered_tokens || (result.hits ? result.hits.length : (result.neighbors?.length || result.files?.length || 1));
-      }
+      const raw = realisticRaw(result, ctx);
+      const delivered = honestDelivered(result);
       recordEvent(
         {
           tool: name,

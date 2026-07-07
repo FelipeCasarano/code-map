@@ -27,8 +27,10 @@ function impact(target, opts = {}) {
   // A5: explicit mode. "direct" => depth=1, no anchor edges; high precision.
   // "transitive" => depth>=2, full propagation rules; high recall.
   // Default in slim mode is "direct"; otherwise "transitive" to keep legacy behavior.
-  const slim = process.env.CM_PAYLOAD_SLIM === "1";
-  const mode = opts.mode || (slim ? "direct" : "transitive");
+  const slim = process.env.CM_PAYLOAD_SLIM !== "0";
+  // Transitive by default: recall matters more than the few tokens direct mode saves,
+  // since the slim payload caps the output size either way.
+  const mode = opts.mode || "transitive";
   let set;
   if (useTyped && typeof ctx.graph.impactPrecise === "function") {
     const isDirect = mode === "direct";
@@ -49,6 +51,11 @@ function impact(target, opts = {}) {
   }
 
   // Project graph nodes back to file paths for caller convenience.
+  // Ranking heuristics on top of the raw BFS score: files co-located with the target
+  // tend to change together (boost); test files matter but rarely block an edit (demote).
+  const targetRel = id.startsWith("file::") ? id.slice(6) : (id.split("::")[1] || "").split("#")[0];
+  const targetDir = targetRel.includes("/") ? targetRel.slice(0, targetRel.lastIndexOf("/")) : "";
+  const targetIsTest = /(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.[a-z]+$/i.test(targetRel);
   const files = [];
   const seenFiles = new Set();
   for (const item of set) {
@@ -58,20 +65,27 @@ function impact(target, opts = {}) {
     else if (node.file) rel = node.file;
     if (rel && !seenFiles.has(rel)) {
       seenFiles.add(rel);
-      files.push({ rel, score: item.score, via: item.path, sourceType: node.type, sourceKey: node.key });
-      if (files.length >= fileLimit) break;
+      let score = item.score;
+      const relDir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
+      if (targetDir && relDir === targetDir) score *= 1.15;
+      if (!targetIsTest && /(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.[a-z]+$/i.test(rel)) score *= 0.85;
+      files.push({ rel, score, via: item.path, sourceType: node.type, sourceKey: node.key });
     }
   }
+  files.sort((a, b) => b.score - a.score);
+  files.length = Math.min(files.length, fileLimit);
 
-  if (process.env.CM_PAYLOAD_SLIM === "1") {
+  if (slim) {
     // Tighter limit in slim mode: ground-truth impact sets are usually 1-3 files; over-returning
     // wastes tokens and hurts precision without helping recall.
-    const slimLimit = Math.min(fileLimit, 6);
+    const slimLimit = Math.min(fileLimit, 8);
     return {
       ok: true,
-      target,
-      impact: files.slice(0, slimLimit).map((f) => ({ rel: f.rel, score: f.score })),
-      elapsedMs: Date.now() - t0,
+      files: files.slice(0, slimLimit).map((f) => ({
+        rel: f.rel,
+        score: Number(f.score.toFixed(2)),
+        via: Array.isArray(f.via) ? f.via.join(">") : f.via,
+      })),
     };
   }
   return {

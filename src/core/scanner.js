@@ -59,8 +59,12 @@ const SCAN_DROP_BASENAMES = new Set([
 ]);
 
 function isText(file) {
+  // Lockfiles and minified bundles never belong in the index: they dilute search,
+  // inflate summaries, and are useless as retrieval answers.
+  if (SCAN_DROP_BASENAMES.has(path.basename(file))) return false;
+  if (/\.min\.(js|css|mjs)$/i.test(file)) return false;
   if (process.env.CM_SCAN_FILTER === "1") {
-    return SOURCE_EXTENSIONS.has(path.extname(file).toLowerCase()) && !SCAN_DROP_BASENAMES.has(path.basename(file));
+    return SOURCE_EXTENSIONS.has(path.extname(file).toLowerCase());
   }
   return TEXT_EXTENSIONS.has(path.extname(file).toLowerCase());
 }
@@ -102,6 +106,8 @@ function scanRepo(root, opts = {}) {
     } catch {
       continue;
     }
+    // Generated/vendored blobs: anything past 512 KB is not hand-written source.
+    if (stat.size > 512 * 1024) continue;
     out.push({ abs, rel, size: stat.size, mtimeMs: stat.mtimeMs });
   }
   return out;

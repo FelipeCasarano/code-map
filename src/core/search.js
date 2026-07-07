@@ -26,17 +26,27 @@ function buildPostings(summaries) {
     const stoks = (s.keyTokens || []).map((t) => t.toLowerCase());
     const sym = (s.headlineSymbols || []).flatMap((h) => tokenize(h.split(":").pop()));
     const route = (s.routes || []).flatMap((r) => tokenize(r));
-    const allTokens = [...ptoks, ...stoks, ...sym, ...route];
     const tf = new Map();
-    for (const tok of allTokens) tf.set(tok, (tf.get(tok) || 0) + 1);
+    for (const tok of [...ptoks, ...sym, ...route]) tf.set(tok, (tf.get(tok) || 0) + 1);
+    // Real in-file frequency (capped so noise can't dominate) — a term used 29 times
+    // in a service file must outrank a single mention in a neighbor.
+    const counts = s.tokenFreq || {};
+    for (const tok of stoks) {
+      const c = Math.min(counts[tok] || 1, 20);
+      tf.set(tok, (tf.get(tok) || 0) + c);
+    }
+    let length = 0;
+    for (const v of tf.values()) length += v;
     for (const tok of tf.keys()) df.set(tok, (df.get(tok) || 0) + 1);
-    return { rel: s.rel, role: s.role, tf, length: allTokens.length, anchored: !!s.anchors };
+    return { rel: s.rel, role: s.role, tf, length, anchored: !!s.anchors };
   });
   return { docs, df, N: docs.length };
 }
 
 const K1 = 1.3;
-const B = 0.7;
+// Mild length normalization: summaries are already capped per file, so document
+// length says little about relevance here (unlike prose corpora).
+const B = 0.35;
 
 // @cm id=search role=ranking involves=loadIndex,buildPostings affects=cm_search.cli,baseline-comparison
 function search(query, opts = {}) {
@@ -67,14 +77,19 @@ function search(query, opts = {}) {
     scored.push({ rel: d.rel, score: Number(score.toFixed(4)), matched, role: d.role });
   }
   scored.sort((a, b) => b.score - a.score);
-  const limit = opts.limit || 12;
-  if (process.env.CM_PAYLOAD_SLIM === "1") {
-    return {
+  const slim = process.env.CM_PAYLOAD_SLIM !== "0";
+  const limit = opts.limit || (slim ? 5 : 12);
+  if (slim) {
+    // Coverage-based confidence: a top hit matching 1 of 3 query terms is a guess,
+    // not an answer. Below 0.5 the agent should verify with grep instead.
+    const coverage = scored.length ? scored[0].matched / tokens.length : 0;
+    const payload = {
       ok: scored.length > 0,
-      query,
-      hits: scored.slice(0, limit).map((s) => ({ rel: s.rel, score: s.score })),
-      elapsedMs: Date.now() - t0,
+      hits: scored.slice(0, limit).map((s) => ({ rel: s.rel, score: Number(s.score.toFixed(2)), role: s.role })),
+      confidence: Number(Math.min(1, coverage).toFixed(2)),
     };
+    if (!scored.length || coverage < 0.5) payload.suggest_fallback = "rg";
+    return payload;
   }
   return {
     ok: scored.length > 0,

@@ -104,7 +104,10 @@ function syncIndex(opts = {}) {
       rel: f.rel,
       role: parsed.role,
       tokens,
-      keyTokens: parsed.tokens.slice(0, 60),
+      keyTokens: parsed.tokens.slice(0, 120),
+      tokenFreq: Object.fromEntries(
+        parsed.tokens.slice(0, 120).map((t) => [t, (parsed.tokenCounts && parsed.tokenCounts[t]) || 1])
+      ),
       anchors: parsed.anchors.file || null,
       headlineSymbols: parsed.symbols.slice(0, 5).map((s) => `${s.kind}:${s.name}@${s.line}`),
       routes: parsed.routes.slice(0, 5).map((r) => `${r.method} ${r.path}`),

@@ -34,12 +34,31 @@ function neighbors(target, opts = {}) {
     return { ok: false, reason: "node-not-found", target, neighbors: [], elapsedMs: Date.now() - t0 };
   }
 
+  const slim = process.env.CM_PAYLOAD_SLIM !== "0";
   const result = ctx.graph.neighbors(id, {
     direction: opts.direction || "both",
     types: opts.types || null,
-    limit: opts.limit || 25,
+    limit: opts.limit || (slim ? 8 : 25),
   });
 
+  if (slim) {
+    // File-level relations are the actionable answer for an agent; symbol/route
+    // nodes of the target itself come after.
+    const ordered = [...result].sort((a, b) => {
+      const af = a.node && a.node.type === "file" ? 0 : 1;
+      const bf = b.node && b.node.type === "file" ? 0 : 1;
+      return af - bf || b.weight - a.weight;
+    });
+    return {
+      ok: true,
+      neighbors: ordered.map((n) => ({
+        key: n.node ? n.node.key : n.id,
+        kind: n.node ? n.node.type : undefined,
+        edge: n.type,
+        dir: n.dir,
+      })),
+    };
+  }
   return {
     ok: true,
     target,

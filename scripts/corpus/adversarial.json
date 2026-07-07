@@ -1,0 +1,13 @@
+[
+  { "tool": "resolve", "q": "index.js", "expect": ["src/users/index.js", "src/orders/index.js", "src/products/index.js"] },
+  { "tool": "resolve", "q": "orders/index.js", "expect": ["src/orders/index.js"] },
+  { "tool": "resolve", "q": "createOrder", "expect": ["src/orders/index.js"] },
+  { "tool": "resolve", "q": "createUser", "expect": ["src/users/index.js"] },
+  { "tool": "resolve", "q": "session", "expect": ["src/auth/session.js"] },
+  { "tool": "resolve", "q": "sessions", "expect": ["src/auth/sessions.js"] },
+  { "tool": "search", "q": "validate sku order", "expect": ["src/orders/validate.js", "src/orders/index.js"] },
+  { "tool": "impact", "q": "src/users/validate.js", "baselineQuery": "validate", "expect": ["src/users/index.js"] },
+  { "tool": "resolve", "q": "paymentGateway", "expect": [] },
+  { "tool": "resolve", "q": "stripe.webhook", "expect": [] },
+  { "tool": "search", "q": "kafka consumer partition rebalance", "expect": [] }
+]

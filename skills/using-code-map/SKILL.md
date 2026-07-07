@@ -5,6 +5,8 @@ description: ALWAYS use the Code Map plugin (cm_resolve, cm_search, cm_neighbors
 
 # Using the Code Map
 
+Full specification (payload fields, confidence semantics, accounting model): [docs/AGENT-GUIDE.md](../../docs/AGENT-GUIDE.md).
+
 The local index already knows the repo. Code Map tools are the **default** retrieval path, not a fallback. Every time you need to locate, navigate, or evaluate impact, call a `cm_*` tool first. This is a strict preference, not a suggestion.
 
 ## Routing rules (in order)
@@ -15,6 +17,12 @@ The local index already knows the repo. Code Map tools are the **default** retri
 4. **About to edit, refactor, or rename** → `cm_impact <target>` BEFORE the first edit. Read the ranked files it returns, not the whole repo.
 5. **Debug a routing decision** → `cm_explain <query>` to see which layer answered and why.
 6. Only open a full file when (a) `resolve` confidence is below ~0.6, or (b) `impact` returns fewer than 2 files for a non-trivial change.
+
+## When NOT to use Code Map (use native tools instead)
+
+- Searching for a **literal string / error message / log line** inside file contents → `grep`/`rg` is better; the index stores identifiers, not full text.
+- The index is missing or `stale: true` appears in a response → run `cm sync` first, or fall back to grep for this query.
+- You already know the exact path and just need the contents → `Read` it directly; resolving adds nothing.
 
 ## First-turn behavior
 

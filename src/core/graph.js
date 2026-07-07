@@ -192,7 +192,33 @@ class Graph {
   }
 }
 
+// Python dotted imports: ".models" (same package), "..core.utils" (parent),
+// "conduit.apps.articles.models" (absolute from repo root).
+function pyImportCandidates(rel, importPath) {
+  const fromDir = path.posix.dirname(rel);
+  const m = importPath.match(/^(\.+)([\w.]*)$/);
+  let baseDir, modPath;
+  if (m) {
+    let dir = fromDir;
+    for (let i = 0; i < m[1].length - 1; i++) dir = path.posix.dirname(dir);
+    baseDir = dir === "." ? "" : dir;
+    modPath = m[2].split(".").filter(Boolean).join("/");
+  } else {
+    baseDir = "";
+    modPath = importPath.split(".").filter(Boolean).join("/");
+  }
+  const base = modPath ? (baseDir ? path.posix.join(baseDir, modPath) : modPath) : baseDir;
+  if (!base) return [];
+  return [base + ".py", base + "/__init__.py"];
+}
+
 function inferLocalImportTarget(rel, importPath, knownFiles) {
+  if (rel.endsWith(".py")) {
+    for (const c of pyImportCandidates(rel, importPath)) {
+      if (knownFiles.has(c)) return c;
+    }
+    return null;
+  }
   if (!importPath.startsWith(".") && !importPath.startsWith("/")) return null;
   const fromDir = path.posix.dirname(rel);
   const base = path.posix.normalize(path.posix.join(fromDir, importPath));

@@ -21,6 +21,8 @@
     "mcp": "node src/mcp/server.js",
     "benchmark": "node scripts/benchmark.js",
     "benchmark:self": "node scripts/benchmark-self.js",
+    "benchmark:e2e": "node scripts/benchmark-e2e.js --root tests/fixtures/sample-project --corpus scripts/corpus/fixture.json --sync",
+    "benchmark:all": "node scripts/benchmark-all.js",
     "test": "node tests/run.js"
   },
   "engines": {

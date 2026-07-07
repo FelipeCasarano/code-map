@@ -73,7 +73,13 @@ function sessionSummary(opts = {}) {
   const root = opts.root || repoRoot();
   const sessionId = opts.sessionId || process.env.CM_SESSION || "default";
   const rows = readSession(root, sessionId);
-  return { sessionId, root, summary: summarize(rows), events: rows.length };
+  return {
+    sessionId,
+    root,
+    summary: summarize(rows),
+    events: rows.length,
+    assumptions: "baseline = grep (~150 tokens) + leitura dos top-3 arquivos candidatos; delivered = payload JSON serializado",
+  };
 }
 
 function readBenchmark(root) {

@@ -52,6 +52,18 @@ function resolve(query, opts = {}) {
     }
   }
 
+  // 2.5) basename without extension: "article.service" ≡ article.service.ts.
+  // Source files outrank tests unless the query asks for tests.
+  for (const f of index.files) {
+    const base = basename(f.rel);
+    const noExt = base.replace(/\.[^.]+$/, "");
+    if (noExt === q || noExt.toLowerCase() === ql) {
+      let score = 0.88;
+      if (!queryHasTestIntent && isTestRel(f.rel)) score *= 0.7;
+      push({ kind: "file", rel: f.rel, line: 1, score, reason: "basename-no-ext", name: base });
+    }
+  }
+
   // 3) symbol exact match via alias map.
   // A2: dotted queries match the qualifiedName key first; then fall back to last-segment.
   // A3: penalize hits whose file is a test when the query has no test intent.
@@ -126,7 +138,7 @@ function resolve(query, opts = {}) {
   }
 
   hits.sort((a, b) => b.score - a.score);
-  const slim = process.env.CM_PAYLOAD_SLIM === "1";
+  const slim = process.env.CM_PAYLOAD_SLIM !== "0";
   const limit = opts.limit || (slim ? 3 : 8);
   const out = hits.slice(0, limit);
 
@@ -138,10 +150,14 @@ function resolve(query, opts = {}) {
   if (slim) {
     const payload = {
       ok: out.length > 0,
-      query: q,
-      hits: out.map((h) => ({ rel: h.rel, score: h.score })),
+      hits: out.map((h) => {
+        const hit = { rel: h.rel, score: Number(h.score.toFixed(2)) };
+        if (h.kind && h.kind !== "file") hit.kind = h.kind; // "file" is the implicit default
+        if (h.line && h.line > 1) hit.line = h.line;
+        if (h.name && h.name !== q) hit.name = h.name;
+        return hit;
+      }),
       layer: out[0]?.reason || null,
-      elapsedMs: Date.now() - t0,
     };
     if (lowConfidence) {
       payload.confidence = Math.min(0.5, topScore || 0.3);
