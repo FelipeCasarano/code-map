@@ -1,6 +1,6 @@
 {
   "name": "code-map",
-  "version": "0.1.0+codex.20260707134633",
+  "version": "0.1.0+codex.20260707144259",
   "description": "Context routing for coding agents: fast file, symbol, route resolution, impact graph, and token-savings ledger.",
   "author": {
     "name": "Felipe Casarano",
